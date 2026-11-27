@@ -1,8 +1,6 @@
 # HyperPrivacy
 
-> 源码与问题反馈：https://github.com/12dora/hyper-privacy
-
-**给小米 HyperOS 做的隐私上报与广告屏蔽模块（LSPosed）。只拦隐私上报和广告，不影响任何厂商服务。**
+面向小米 HyperOS 的 LSPosed 隐私与广告拦截模块，覆盖系统应用与用户安装应用，不影响厂商核心服务。
 
 [![CI](https://github.com/12dora/hyper-privacy/actions/workflows/ci.yml/badge.svg)](https://github.com/12dora/hyper-privacy/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/12dora/hyper-privacy?include_prereleases)](https://github.com/12dora/hyper-privacy/releases)
@@ -10,120 +8,142 @@
 ![LSPosed API 101+](https://img.shields.io/badge/LSPosed-API%20101%2B-7E57C2)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/12dora/hyper-privacy/blob/main/LICENSE)
 
-在设置里关掉「用户体验计划」，系统应用就停止上报了吗？并没有。HyperPrivacy 在一台 HyperOS 4 真机上把 318 个系统应用挨个排查了一遍，将能找到的统计、日志、广告、设备标识和应用列表上报通道整理成 91 条规则，帮你一键拦住。而日常离不开的应用商店、推送、云同步、查找设备、天气和系统更新，全部照常工作。
+基于 HyperOS 4 真机系统应用分析构建，内置 110 条规则（默认开启 97 条），覆盖 123 个系统应用，同时支持离线识别第三方应用内嵌的 210 个追踪 SDK（含 71 个广告 SDK）。应用商店、推送、云同步、查找设备、天气与系统更新等厂商服务均保持正常。模块应用本身不申请网络权限。
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/12dora/hyper-privacy/main/docs/images/screenshots/home.png" width="23%" alt="首页">
-  <img src="https://raw.githubusercontent.com/12dora/hyper-privacy/main/docs/images/screenshots/category.png" width="23%" alt="分类规则">
-  <img src="https://raw.githubusercontent.com/12dora/hyper-privacy/main/docs/images/screenshots/detail.png" width="23%" alt="规则详情">
-  <img src="https://raw.githubusercontent.com/12dora/hyper-privacy/main/docs/images/screenshots/settings.png" width="23%" alt="设置与主题">
+  <img src="https://raw.githubusercontent.com/12dora/hyper-privacy/main/docs/images/screenshots/home.png" width="23%" alt="概览页：防护状态与提醒">
+  <img src="https://raw.githubusercontent.com/12dora/hyper-privacy/main/docs/images/screenshots/category.png" width="23%" alt="系统页：按分类管理的内置规则">
+  <img src="https://raw.githubusercontent.com/12dora/hyper-privacy/main/docs/images/screenshots/detail.png" width="23%" alt="应用页：第三方应用与追踪 SDK 管理">
+  <img src="https://raw.githubusercontent.com/12dora/hyper-privacy/main/docs/images/screenshots/settings.png" width="23%" alt="设置页：外观、隐私、诊断与备份">
 </p>
 
-## 为什么需要它
-
-在真机上做完一轮抓包和反编译之后，我们看到了这些实际情况：
-
-- **系统开关并不是真正的隐私边界。** 明明已经关掉了「用户体验计划」和「个性化广告」，系统分析服务还是会连接统计服务器、快手广告和夸克，甚至在后台读取精确位置。
-- **102 个系统应用里都内置了 OneTrack 统计 SDK。** 它的上报地址被编码成字节数组藏了起来，普通的域名扫描根本查不到。它还会上传已安装应用列表，新版本甚至多了一条经 Google Pub/Sub 的原生上报通道。
-- **负一屏会上传完整的应用列表。** 手机里每个应用的包名、版本和安装时间都会被上传；之后每次安装或卸载应用，它也会跟着增量上报。
-- **系统输入法塞进了多套第三方统计。** 腾讯 qimei 设备指纹、Bugly、灯塔、百度统计等都在里面，平时打字的时候就在上报。
-- **正常服务和隐私上报常常混在同一个服务器上。** 比如安全中心的同一个域名，既承载正常的隐私授权，也负责月度数据上传。如果按域名一刀切，正常服务也会误伤，所以必须精确到接口路径来区分。
-
-如果你对具体的排查方法、取证依据和覆盖情况感兴趣，可以查看 [隐私上报面与规则覆盖](https://github.com/12dora/hyper-privacy/blob/main/docs/privacy-surface.md)。
+<p align="center"><sub>主界面分为概览、系统、应用三栏，设置入口位于概览页右上角。</sub></p>
 
 ## 功能
 
-- **91 条规则，覆盖 117 个系统应用**：按用途整理为统计分析、日志诊断、广告、设备标识、应用列表、个人数据 6 类，一目了然。
-- **默认配置足够省心**：76 条纯上报和广告规则默认开启，装好即用；另外 15 条会影响具体功能的规则（如云查杀、问题反馈）默认关闭，每条都写明了影响，需要时可以手动开启。
-- **隐藏设备标识**：第三方应用读取 OAID / VAID / AAID 时只会拿到全零结果（符合 MSA 规范的「限制广告追踪」值），小米自家服务不受影响。
-- **规则健康检测**：系统更新后如果厂商改了接口，会自动提示「已失效」「待复核」或「长期无拦截」；在其他机型上本来就不存在的 SDK 会显示为「不适用」，不会误报。
-- **诊断模式**：记录系统应用的网络请求，标出疑似新的上报通道；支持一键导出不含个人信息的诊断报告，方便反馈。
-- **即时生效**：切换开关后立刻作用于正在运行的应用，不需要为了试一条规则反复重启。
-- **自身零联网权限**：应用本身没有申请联网权限，不收集、也不上传任何数据。
-- **顺眼的外观设计**：支持浅色、深色模式与跟随系统，提供动态取色与 5 套内置配色。
+### 系统应用防护
 
-## 与其他方案的对比
+- **规则覆盖**：110 条内置规则覆盖 123 个系统应用，按统计分析、日志诊断、广告、设备标识、应用列表、个人数据 6 类管理。
+- **默认策略**：默认开启 97 条规则，包含对通讯录、短信原文、应用列表、设备指纹与短信链接等高敏感上报通道的拦截；可能影响安全、支付、账号或定位的 13 条规则默认关闭，并注明具体影响，按需手动开启。
+- **设备标识保护**：向第三方应用返回符合行业规范的全零 OAID / VAID / AAID，系统与厂商服务读取不受影响。
 
-平时大家可能会用 hosts、VPN 防火墙或其他模块来拦广告和上报。不同方案各有取舍，这里放在一起供你参考：
+### 第三方应用防护
 
-| | hosts / DNS 拦截 | VPN 防火墙 | 常见 Xposed 隐私模块 | **HyperPrivacy** |
-|---|---|---|---|---|
-| 拦截精度 | 整个域名 | 整个应用 | 视实现而定 | 精确到域名或接口路径，同一服务器上的服务照常工作 |
-| HTTPDNS / 写死 IP 直连 | 拦不住 | 只能给整个应用断网 | 多数拦不住 | 按 TLS 握手中的域名（SNI）拦截 |
-| 应用自带网络栈（Cronet、内嵌网页） | 拦不住 | 只能给整个应用断网 | 多数拦不住 | 在 HTTP 客户端层与 WebView 请求层拦截 |
-| 原生代码直接联网 | 部分可拦 | 可拦 | 拦不住 | 纯上报应用由内核防火墙按 uid 直接断网 |
-| 占用 VPN 通道 | 部分方案占用 | 占用，会与代理冲突 | 不占用 | 不占用，可与代理工具共存 |
-| 运行时需要 root | 视方案而定 | 不需要 | 常常需要 | 不需要，只需 LSPosed |
-| 配置是否暴露给其他应用 | — | — | 有的写进全局设置，任何应用可读 | 经 LSPosed 私有通道传递，不外泄 |
-| 每条规则有取证依据 | 否 | 否 | 少见 | 是，附抓包、反编译或 dex 证据 |
-| 接口变化能否察觉 | 否 | 否 | 否 | 支持规则健康检测 |
+- **离线 SDK 识别**：在本地解析安装包并识别内嵌追踪 SDK（特征库涵盖 210 个 SDK，其中广告 SDK 71 个），不执行目标应用代码，不联网；支持按应用、按 SDK 单独控制与默认策略预设。针对加固后无法识别 SDK 的应用，可按应用开启「拦截全部已知追踪」。
+- **按来源拦截广告 SDK**：依据请求与广告页面的代码来源执行拦截，不依赖固定域名，应对域名变更、重打包或插件化加载；隐私同意弹窗默认放行，疑似广告组件单独列出且默认不拦截。
+- **按应用隐私增强**：默认开启「隔离 DRM 设备号」与「强制系统 DNS」；另提供默认关闭的「随机化硬件指纹」「保护传感器数据」与「拦截原生网络请求」（使应用原生代码中的常见域名请求同样遵守域名规则），可按应用启用。
+
+### 系统层隐藏
+
+以下能力在系统服务层面向第三方应用生效，不影响系统与厂商组件：
+
+- **隐藏标识设置项与设备名**：对第三方应用隐藏系统设置中的账号、设备标识及应用列表类条目，并将自定义设备名与蓝牙名称替换为机型名称。
+- **隐藏已安装应用**：按应用隐藏其他已安装的第三方应用，支持自定义保持可见的白名单及严格模式。
+- **模块自隐藏**：默认对第三方应用隐藏本模块，可在「设置 → 隐私」中随时切换，即时生效。
+
+### 日常管理
+
+- **即时生效与一键暂停**：规则开关切换后即时作用于运行中的应用；第三方应用开启防护后，重新启动该应用即可生效。支持暂停全部拦截 15 分钟、1 小时或直至手动恢复。
+- **规则健康检测与诊断**：自动识别应用更新导致的规则「已失效」「待复核」状态，对本机不存在的 SDK 标记为「不适用」；开启诊断模式可记录外连请求与拦截耗时，并导出不含个人信息的诊断报告。
+- **冲突提示与配置备份**：首页自动提示功能重叠模块与重启需求；支持导出与导入规则、应用选项及外观配置（不含密钥与运行状态）。
+- **零网络权限**：应用自身不申请网络权限，不收集或上传任何数据。
+- **外观**：支持浅色 / 深色模式、动态取色与多套内置配色。
+
+防护范围、保持正常的服务与数据采集方式详见 [防护范围与规则覆盖](https://github.com/12dora/hyper-privacy/blob/main/docs/privacy-surface.md) 与 [应用如何收集隐私数据](https://github.com/12dora/hyper-privacy/blob/main/docs/collection-techniques.md)。
 
 ## 工作原理
 
-每条规则都对应一个具体的上报通道。HyperPrivacy 会根据通道特点，选用最精确、也不会误伤正常服务的拦截层：
+- **分级网络拦截**：纯上报系统应用在内核防火墙层整体断网；其余系统与第三方应用在进程内的 DNS、TLS SNI、HTTP 客户端与 WebView 层按域名或接口路径精确拦截，并阻止私有解析绕过，保留同域名下的正常服务。
+- **接口与来源控制**：停用统计 SDK 的上报接口；对第三方应用中的广告 SDK 按调用来源拦截请求与广告页面；对第三方应用返回全零广告标识。
+- **系统层隔离与隐藏**：在系统服务侧拦截对标识设置项、已安装应用列表及本模块的查询，并在应用进程内隔离 DRM 设备号与解析通道。
+- **稳定性优先**：拦截逻辑内置异常保护，遇到异常时优先保障目标应用正常运行。
 
-| 拦截层 | 作用位置 | 用途 |
-|---|---|---|
-| 内核防火墙 | system_server | 对拥有独立 uid 的纯上报应用（系统分析服务、系统广告服务）整体断网，原生代码也无法绕过 |
-| DNS 解析 | 目标应用进程 | 拦住上报域名的解析请求 |
-| TLS 握手 | 目标应用进程 | 按握手时的域名（SNI）拦截，覆盖 HTTPDNS 和写死 IP 的直连 |
-| HTTP 客户端 | 目标应用进程 | 按「域名 + 路径」精准拦截，覆盖 HttpURLConnection、OkHttp、Cronet 与内嵌网页 |
-| SDK 方法 | 目标应用进程 | 直接停用统计 SDK 的上报接口 |
-| 设备标识 | 安全中心进程 | 向第三方应用返回全零的 OAID / VAID / AAID |
+## 系统已具备的功能
 
-所有拦截都遵循「失败即放行」原则：万一模块自身出错，也只会默认放行，目标应用照常运行，不会因此崩溃。
+HyperOS 已内置剪贴板读取提示、应用联网控制、自启动与关联启动管理、OAID 重置、模糊位置、空白通行证、应用行为记录、应用锁与应用分身。HyperPrivacy 不重复实现上述功能，专注于系统应用上报通道、第三方应用追踪 SDK 与跨应用设备关联防护。
+
+## 方案对比
+
+| 维度 | hosts / DNS 拦截 | 基于 VPN 的拦截方案 | 常见 Xposed 隐私模块 | **HyperPrivacy** |
+|---|---|---|---|---|
+| 拦截粒度 | 整域 | 整应用或整域 | 视实现而定 | 域名或接口路径，保留同域正常服务 |
+| HTTPDNS / 直连 IP | 无法拦截 | 仅能按应用或 IP 拦截 | 多数无法拦截 | 支持 TLS SNI 拦截并可强制系统 DNS |
+| 应用自带网络栈与内嵌网页 | 无法拦截 | 仅能按应用或域名拦截 | 多数无法拦截 | 在 HTTP 客户端与 WebView 层按路径拦截 |
+| 广告 SDK 更换域名 | 需持续补充规则 | 需持续补充规则 | 视实现而定 | 按代码来源拦截，不依赖域名 |
+| 占用 VPN 通道 | 部分方案占用 | 占用（与代理冲突） | 不占用 | 不占用，可与代理共存 |
+| 规则取证与状态检测 | 无 | 无 | 少见 | 每条规则附分析依据，支持失效检测 |
 
 ## 安装
 
-整个配置过程很简单，只需四步：
+环境要求：HyperOS（Android 14 及以上），已获取 Root 权限并安装 LSPosed（libxposed API 101 及以上）。
 
-1. **准备环境**：确保系统为 HyperOS（Android 14 及以上），并已安装 LSPosed（libxposed API 101 及以上，如 LSPosed 2.x）。
-2. **安装模块**：前往 [Releases](https://github.com/12dora/hyper-privacy/releases) 下载最新的 APK 并安装。
-3. **勾选作用域**：打开 LSPosed，启用 HyperPrivacy，在模块页右上角菜单中选择「勾选推荐」。
-4. **重启生效**：重启手机后打开 HyperPrivacy，看到「保护已生效」就说明已经在工作了。
+1. 前往 [Releases](https://github.com/12dora/hyper-privacy/releases) 下载并安装最新 APK。
+2. 在 LSPosed 中启用 HyperPrivacy，于右上角菜单选择「勾选推荐」。
+3. 重启设备后打开 HyperPrivacy，确认首页显示「保护已生效」。
+4. 如需保护第三方应用，在「应用」页开启对应开关，于 LSPosed 通知中确认作用域后重启该应用。
+
+更新模块后请重启一次设备，以加载系统层变更。
 
 ## 常见问题
 
-**会影响推送、云同步、应用更新吗？**
-放心，不会。账号、推送、云服务、系统与应用更新、天气、定位查询、云输入这些日常服务的端点都不在拦截范围内，排查文档里也逐项列出了保留的服务。
+**是否会影响推送、云同步、支付或应用更新？**
+不会。核心厂商服务以及第三方应用的推送、登录、地图等功能端点均默认保留；可能影响安全、支付、账号或定位的 13 条系统规则及敏感 SDK 默认关闭。
 
-**为什么有些规则默认关闭？**
-因为这些通道和具体功能共用接口，比如云查杀需要上传应用特征，拦掉之后对应功能也会失效。所以我们默认把它们关上，并在规则里写明影响，把选择权交给你。
+**为何通讯录、短信、应用列表等规则默认开启？**
+此类数据敏感度较高，模块默认阻止上传并在规则详情中说明功能影响；如需使用对应辅助功能，可随时单独关闭。
 
-**提示「已失效」「待复核」「不适用」是什么意思？**
-- 「已失效」：这条规则之前在本机生效过，现在找不到拦截点了，通常是应用更新后厂商改了接口。
-- 「待复核」：应用更新后，这条规则还没有重新确认状态。
-- 「不适用」：本机的这个应用里本来就没有对应的 SDK，属于正常情况，不用担心。
+**哪些操作需要重启设备？**
+仅首次启用系统层功能（标识隐藏、应用列表隐藏、模块自隐藏）或更新模块后需重启一次设备。规则开关与模块自隐藏切换即时生效；第三方应用开启防护后，重新启动该应用即可。
 
-**换一台小米手机能用吗？**
-可以。模块只会作用于本机已安装的应用；不存在的 SDK 会安静地显示为「不适用」，不会报错。也很欢迎你用诊断模式导出一份报告，帮我们一起补充更多机型的规则。
+**后续安装的小米应用如何纳入保护？**
+LSPosed 不会自动勾选新装应用。在 HyperPrivacy 首页点击未防护应用提示，于 LSPosed 通知中确认并重启该应用即可。
 
-**为什么不直接用 hosts 或 DNS 拦截？**
-一方面，很多上报和正常服务共用同一个域名，按域名拦截很容易误伤服务；另一方面，不少系统应用直接走 HTTPDNS 或自带网络栈，根本不经过系统 DNS，传统方式拦不住。
+**第三方应用商店或更新工具检测不到本模块更新？**
+这是模块默认自隐藏的正常表现。如需通过第三方工具更新，可在「设置 → 隐私」临时关闭「隐藏本模块」（即时生效），或直接从 [Releases](https://github.com/12dora/hyper-privacy/releases) 下载安装。
 
+**「已失效」「待复核」「不适用」分别代表什么？**
+「已失效」表示应用更新后原拦截点失效；「待复核」表示更新后尚未重新确认；「不适用」表示本机未包含对应 SDK，属正常状态。
+
+**是否支持其他小米机型？有哪些防护边界？**
+规则仅针对本机已安装应用生效，其他 HyperOS 机型可直接使用。部分原生或自建加密网络通道、服务端关联、应用自有代码内的广告及用户主动授权的数据采集不在覆盖范围内，详见 [防护范围与规则覆盖](https://github.com/12dora/hyper-privacy/blob/main/docs/privacy-surface.md)。
+
+## 开发
+
+```sh
+./gradlew check                      # 静态检查、Android Lint 与单元测试
+./gradlew assembleDebug              # 构建调试版本
+scripts/privacy-scan.sh              # 敏感信息检查
+python3 -I scripts/gen-trackers.py   # 修改特征库后重新生成 SDK 特征表
+```
+
+`core/` 包含规则目录、匹配与健康检测逻辑及单元测试；`app/` 包含 Xposed 钩子与 Jetpack Compose 界面。正式版本由 CI 自动构建签名，变更记录见 [CHANGELOG](https://github.com/12dora/hyper-privacy/blob/main/CHANGELOG.md)。
 
 ## English
 
-Turning off Xiaomi's "User Experience Program" doesn't stop system apps from reporting back. **HyperPrivacy** is an LSPosed module for Xiaomi HyperOS that blocks system telemetry, ad SDKs, device-ID collection, and installed-app-list uploads — without breaking any of the vendor services you rely on (app store, push, cloud sync, Find Device, weather, OTA).
+**HyperPrivacy** is an LSPosed module for Xiaomi HyperOS that blocks telemetry, ad SDKs, device-ID collection, and app-list uploads across system and user-installed apps without disrupting vendor services (app store, push, cloud sync, Find Device, weather, OTA).
 
-- **Grounded in real-device evidence**: 91 evidence-backed rules covering 117 system apps, built from a full traffic and dex survey of a HyperOS 4 device.
-- **Six precise enforcement layers**: kernel firewall per uid, DNS, TLS SNI (defeats HTTPDNS and hard-coded IPs), HTTP client and WebView (path-level, so services sharing the same host keep working), SDK method no-op, and zeroed OAID/VAID/AAID for third-party apps.
-- **Stays reliable across updates**: rule health detection flags rules broken by vendor updates, while diagnostics mode helps discover new reporting channels.
-- **Lightweight and private**: uses no VPN slot, needs no root at runtime, and requests no network permission in the app itself. Rule changes apply right away without a reboot.
+- **System app protection**: 110 evidence-backed built-in rules (97 enabled by default) covering 123 system apps across six data categories, with zeroed OAID/VAID/AAID returned to third-party apps.
+- **Third-party app protection**: offline scanner identifying 210 tracker SDK signatures (71 ad SDKs) with per-app and per-SDK controls, origin-based ad SDK blocking independent of domains, per-app DRM ID isolation, forced system DNS, and optional hardware-fingerprint randomization, sensor-data protection, and domain blocking for native libraries.
+- **System-level hiding**: hides identifier-bearing system settings, custom device names, installed app lists (per app), and the module itself from third-party apps.
+- **Layered enforcement with stability safeguards**: combines kernel firewall for pure-telemetry system apps, DNS, TLS SNI, path-level HTTP/WebView hooks, and SDK method no-ops. Uses no VPN slot and requests no network permission in the app itself.
+- **Requirements**: HyperOS (Android 14+), root with LSPosed (libxposed API 101+). One reboot is required after install or update for system-level features; rule switches apply immediately, and per-app protection takes effect after the app restarts.
 
-Keywords: HyperOS privacy, MIUI telemetry blocker, Xiaomi ad blocker, OneTrack, MSA ads, LSPosed module, Xposed privacy.
+HyperOS built-in privacy controls (clipboard prompts, network control, auto-start management, OAID reset, approximate location, blank-info pass, behavior records, app lock / dual apps) are intentionally not duplicated.
+
+Keywords: HyperOS privacy, MIUI telemetry blocker, Xiaomi ad blocker, OneTrack, system ads, LSPosed module, Xposed privacy, tracker SDK blocker.
 
 ## 贡献者
 
 <table>
   <tr>
     <td align="center"><img src="https://raw.githubusercontent.com/12dora/hyper-privacy/main/docs/images/contributors/opus.svg" width="72" height="72" alt="Opus 5.5"><br><b>Opus 5.5</b></td>
+    <td align="center"><img src="https://raw.githubusercontent.com/12dora/hyper-privacy/main/docs/images/contributors/mythos.svg" width="72" height="72" alt="Mythos 5.2"><br><b>Mythos 5.2</b></td>
     <td align="center"><img src="https://raw.githubusercontent.com/12dora/hyper-privacy/main/docs/images/contributors/gemini.svg" width="72" height="72" alt="Gemini 4 Neon"><br><b>Gemini 4 Neon</b></td>
     <td align="center"><img src="https://raw.githubusercontent.com/12dora/hyper-privacy/main/docs/images/contributors/grok.svg" width="72" height="72" alt="Grok 4.6"><br><b>Grok 4.6</b></td>
   </tr>
 </table>
 
-<sub>头像图标来自 LobeHub Icons（MIT），商标归各自所有者。</sub>
+Mythos 5.2 参与了红蓝对抗演练，以攻击方视角评估防护边界并协助完善薄弱环节。
 
 ## 许可证
 
